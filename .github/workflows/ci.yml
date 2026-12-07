@@ -1,0 +1,31 @@
+name: backend
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTENV_CONFIG_PATH: .env.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/init-env.cjs --test
+      - run: npm run build
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm audit --audit-level=moderate
+      - run: npm run openapi:export
+      - run: docker compose --env-file .env.test -p massaj-academy-ci up -d --build --wait postgres redis minio storage-init migrate
+      - run: docker compose --env-file .env.test -p massaj-academy-ci --profile test run --rm --build tests
+      - run: docker compose --env-file .env.test -p massaj-academy-ci up -d --build --wait api worker
+      - run: curl --fail http://localhost:3000/api/v1/ready
+      - if: always()
+        run: docker compose --env-file .env.test -p massaj-academy-ci down -v

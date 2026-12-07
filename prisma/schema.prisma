@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  ARCHIVED
+}
+enum AccessMode {
+  ALL
+  SELECTED
+}
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+}
+enum ProcessingStatus {
+  UPLOADING
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+enum MediaKind {
+  VIDEO
+  COVER
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  firstName String @db.VarChar(100)
+  lastName String @db.VarChar(100)
+  phone String @unique @db.VarChar(16)
+  passwordHash String
+  role Role @default(USER)
+  status UserStatus @default(ACTIVE)
+  accessMode AccessMode @default(SELECTED)
+  accessVersion Int @default(0)
+  lastLoginAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  categoryAccess UserCategoryAccess[] @relation("CategoryRecipient")
+  categoryGrants UserCategoryAccess[] @relation("CategoryGrantor")
+  lessonAccess UserLessonAccess[] @relation("LessonRecipient")
+  lessonGrants UserLessonAccess[] @relation("LessonGrantor")
+  sessions RefreshSession[]
+  progress LessonProgress[]
+  auditLogs AuditLog[]
+  uploads MediaAsset[]
+  @@index([role, status, deletedAt, createdAt])
+}
+
+model Category {
+  id String @id @default(uuid()) @db.Uuid
+  title String @db.VarChar(200)
+  description String? @db.VarChar(5000)
+  coverAssetId String? @db.Uuid
+  coverAsset MediaAsset? @relation("Cover", fields: [coverAssetId], references: [id], onDelete: Restrict)
+  sortOrder Int @default(0)
+  status PublicationStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  lessons Lesson[]
+  access UserCategoryAccess[]
+  @@index([status, deletedAt, sortOrder, id])
+}
+
+model Lesson {
+  id String @id @default(uuid()) @db.Uuid
+  categoryId String @db.Uuid
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  title String @db.VarChar(200)
+  description String? @db.VarChar(5000)
+  mediaAssetId String @unique @db.Uuid
+  mediaAsset MediaAsset @relation("CurrentMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  pendingMediaAssetId String? @unique @db.Uuid
+  pendingMediaAsset MediaAsset? @relation("PendingMedia", fields: [pendingMediaAssetId], references: [id], onDelete: Restrict)
+  sortOrder Int @default(0)
+  status PublicationStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+  access UserLessonAccess[]
+  progress LessonProgress[]
+  @@index([categoryId, status, deletedAt, sortOrder, id])
+}
+
+model MediaAsset {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  kind MediaKind @default(VIDEO)
+  originalFileName String @db.VarChar(255)
+  storageKey String @unique
+  playbackKey String?
+  mimeType String @db.VarChar(100)
+  sizeBytes BigInt
+  storedBytes BigInt @default(0)
+  durationSeconds Float?
+  thumbnailKey String?
+  processingStatus ProcessingStatus @default(UPLOADING)
+  processingProgress Int @default(0)
+  processingError String? @db.VarChar(500)
+  checksum String?
+  multipartId String?
+  uploadExpiresAt DateTime
+  uploadedAt DateTime?
+  processingAttempt Int @default(0)
+  processingRunId String? @db.Uuid
+  cleanupAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  currentLesson Lesson? @relation("CurrentMedia")
+  pendingLesson Lesson? @relation("PendingMedia")
+  categories Category[] @relation("Cover")
+  @@index([processingStatus, updatedAt])
+  @@index([cleanupAt])
+}
+
+model UserCategoryAccess {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  categoryId String @db.Uuid
+  grantedBy String @db.Uuid
+  user User @relation("CategoryRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  grantor User @relation("CategoryGrantor", fields: [grantedBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@unique([userId, categoryId])
+  @@index([categoryId])
+}
+
+model UserLessonAccess {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  lessonId String @db.Uuid
+  grantedBy String @db.Uuid
+  user User @relation("LessonRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  grantor User @relation("LessonGrantor", fields: [grantedBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+model RefreshSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId String @db.Uuid
+  tokenHash String @unique @db.Char(64)
+  csrfHash String @db.Char(64)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model LessonProgress {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  lessonId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  watchedSeconds Float @default(0)
+  completedAt DateTime?
+  updatedAt DateTime @updatedAt
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String? @db.Uuid
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action String @db.VarChar(100)
+  entityType String @db.VarChar(50)
+  entityId String @db.VarChar(100)
+  sanitizedMetadata Json @default("{}")
+  createdAt DateTime @default(now())
+  @@index([createdAt, id])
+  @@index([actorId, createdAt])
+}
+
+model SystemSettings {
+  id String @id @default("system")
+  platformName String @default("MASSAJ ACADEMY") @db.VarChar(200)
+  updatedAt DateTime @updatedAt
+}
