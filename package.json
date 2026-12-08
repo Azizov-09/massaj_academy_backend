@@ -28,7 +28,9 @@
     "env:init": "node scripts/init-env.cjs",
     "local:provision": "node -r ts-node/register scripts/provision-local.ts",
     "admin:dev": "node scripts/bootstrap-dev.cjs",
-    "verify:runtime": "node -r ts-node/register scripts/verify-runtime.ts"
+    "verify:runtime": "node -r ts-node/register scripts/verify-runtime.ts",
+    "seed:demo": "node -r ts-node/register scripts/seed-demo.ts",
+    "seed:demo:cleanup": "node -r ts-node/register scripts/seed-demo.ts --cleanup"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1185.0",

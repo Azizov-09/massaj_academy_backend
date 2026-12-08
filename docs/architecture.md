@@ -29,6 +29,8 @@ Access JWTs contain subject and session ID, never authoritative roles. The guard
 
 Account row locks serialize login/session creation, refresh, logout, password changes and account revocation. Rotation revokes the old session and inserts a new session in the same family. Reuse commits family revocation before returning 401. The client must serialize refresh calls; simultaneous refresh requests intentionally trigger replay protection. Expired/revoked rows are retained until the cleanup retention period has passed.
 
+A rotation-consumed row with `lastUsedAt` can still authorize an unexpired access/playback JWT while a live successor exists in the same family. This prevents another browser tab's refresh from interrupting requests or HLS playback. JWT expiry is unchanged. Logout, replay detection and account credential changes revoke all applicable successors, immediately invalidating old and new JWTs. Unrelated login families cannot reactivate a revoked family.
+
 ## Permission semantics
 
 `accessibleLessonWhere` requires an active non-deleted user, published non-deleted lesson/category and READY non-cleaning media. It then permits ALL access, a category grant or a lesson grant. Category lists use `some` with this same predicate, so categories with no visible lesson remain hidden. Lists, direct reads, progress, covers, thumbnails, playback issuance and every HLS segment use these rules.

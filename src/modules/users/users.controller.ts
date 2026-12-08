@@ -11,8 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Admin, Current, Principal } from '../../common/decorators/auth';
-import { PageQuery } from '../../common/http.dto';
-import { CreateUserDto, ResetPasswordDto, StatusDto, UpdateUserDto } from './users.dto';
+import { CreateUserDto, ResetPasswordDto, StatusDto, UpdateUserDto, UserQuery } from './users.dto';
 import { UsersService } from './users.service';
 
 @Admin()
@@ -21,7 +20,7 @@ import { UsersService } from './users.service';
 @Controller('admin/users')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
-  @Get() list(@Query() q: PageQuery) {
+  @Get() list(@Query() q: UserQuery) {
     return this.users.list(q);
   }
   @Post() create(@Current() p: Principal, @Body() dto: CreateUserDto) {

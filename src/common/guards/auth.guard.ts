@@ -11,6 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ENV, Environment } from '../../config/env';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { AuthRequest } from '../decorators/auth';
+import { isSessionActive } from '../utils/session';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -55,8 +56,7 @@ export class AuthGuard implements CanActivate {
     if (
       !session ||
       session.userId !== payload.sub ||
-      session.revokedAt ||
-      session.expiresAt <= new Date() ||
+      !(await isSessionActive(this.db, session)) ||
       session.user.status !== 'ACTIVE' ||
       session.user.deletedAt
     )

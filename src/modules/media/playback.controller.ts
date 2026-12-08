@@ -53,4 +53,18 @@ export class PlaybackController {
   cover(@Current() p: Principal, @Param('id', ParseUUIDPipe) id: string) {
     return this.playback.cover(p, id);
   }
+  @Admin()
+  @Get('admin/categories/:id/cover')
+  @ApiBearerAuth()
+  @Header('Cache-Control', 'private, no-store')
+  previewCover(@Current() p: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.playback.cover(p, id, true);
+  }
+  @Admin()
+  @Get('admin/lessons/:id/thumbnail')
+  @ApiBearerAuth()
+  @Header('Cache-Control', 'private, no-store')
+  previewThumbnail(@Current() p: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.playback.thumbnail(p, id, true);
+  }
 }

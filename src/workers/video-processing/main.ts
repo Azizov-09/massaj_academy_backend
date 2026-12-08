@@ -30,6 +30,7 @@ async function main() {
   worker.on('error', () => logger.error('Worker connection failed'));
   const shutdown = async () => {
     await worker.close();
+    storage.onModuleDestroy();
     await db.$disconnect();
     process.exit(0);
   };

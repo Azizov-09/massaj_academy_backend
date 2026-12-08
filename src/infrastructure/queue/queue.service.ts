@@ -8,6 +8,7 @@ export class QueueService implements OnModuleDestroy {
   readonly redis: Redis;
   readonly prefix: string;
   private videoQueue?: Queue;
+  private connecting?: Promise<unknown>;
   constructor(@Inject(ENV) private readonly env: Environment) {
     this.prefix = env.REDIS_PREFIX;
     this.redis = new Redis(env.REDIS_URL, {
@@ -20,7 +21,13 @@ export class QueueService implements OnModuleDestroy {
     });
   }
   async connectedRedis() {
-    if (this.redis.status === 'wait') await this.redis.connect();
+    if (this.redis.status === 'wait') {
+      this.connecting = this.redis.connect().finally(() => {
+        this.connecting = undefined;
+      });
+    }
+    if (this.connecting) await this.connecting;
+    if (this.redis.status !== 'ready') throw new Error('Queue connection is unavailable');
     return this.redis;
   }
   async enqueue(id: string, attempt: number) {

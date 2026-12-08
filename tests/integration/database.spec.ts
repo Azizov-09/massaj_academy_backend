@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { harness, Harness } from '../helpers/harness';
+import { QueueService } from '../../src/infrastructure/queue/queue.service';
 
 describe('Real PostgreSQL database integrity', () => {
   let h: Harness;
@@ -31,6 +32,18 @@ describe('Real PostgreSQL database integrity', () => {
       }),
     ).rejects.toMatchObject({ code: 'P2002' });
   });
+  test('concurrent first Redis requests share connection readiness', async () => {
+    const queue = new QueueService(h.env);
+    try {
+      expect(
+        await Promise.all(
+          Array.from({ length: 20 }, async () => (await queue.connectedRedis()).ping()),
+        ),
+      ).toEqual(Array(20).fill('PONG'));
+    } finally {
+      await queue.onModuleDestroy();
+    }
+  });
   test('grant foreign keys reject nonexistent recipients', async () => {
     await expect(
       h.db.userLessonAccess.create({
@@ -60,5 +73,15 @@ describe('Real PostgreSQL database integrity', () => {
     ).rejects.toThrow('rollback probe');
     expect(await h.db.category.findUnique({ where: { id } })).toBeNull();
     expect(await h.db.category.findUnique({ where: { id: h.category.id } })).not.toBeNull();
+  });
+  test('concurrent first settings reads do not race on singleton creation', async () => {
+    await h.db.systemSettings.deleteMany();
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        h.api.get('/api/v1/admin/settings').auth(h.adminTokens.access, { type: 'bearer' }),
+      ),
+    );
+    expect(responses.map((response) => response.status)).toEqual(Array(10).fill(200));
+    expect(await h.db.systemSettings.count()).toBe(1);
   });
 });

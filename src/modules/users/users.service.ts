@@ -1,20 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { PageQuery, pageArgs, pageResult } from '../../common/http.dto';
+import { pageArgs, pageResult } from '../../common/http.dto';
 import { normalizePhone } from '../../common/utils/phone';
 import { hashPassword } from '../../common/utils/security';
 import { audit } from '../audit/audit.service';
 import { userSelect } from './user.select';
-import { CreateUserDto, UpdateUserDto } from './users.dto';
+import { CreateUserDto, UpdateUserDto, UserQuery } from './users.dto';
 import { Prisma, UserStatus } from '../../generated/prisma/client';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly db: PrismaService) {}
-  async list(query: PageQuery) {
+  async list(query: UserQuery) {
     const where: Prisma.UserWhereInput = {
       role: 'USER',
       deletedAt: null,
+      status: query.status,
+      accessMode: query.accessMode,
       ...(query.search
         ? {
             OR: ['firstName', 'lastName', 'phone'].map((key) => ({
@@ -99,7 +101,7 @@ export class UsersService {
       const exists = await tx.user.findFirst({ where: { id, role: 'USER', deletedAt: null } });
       if (!exists) throw new NotFoundException();
       const user = await tx.user.update({ where: { id }, data, select: userSelect });
-      if (revoke)
+      if (revoke || (typeof data.phone === 'string' && data.phone !== exists.phone))
         await tx.refreshSession.updateMany({
           where: { userId: id, revokedAt: null },
           data: { revokedAt: new Date() },

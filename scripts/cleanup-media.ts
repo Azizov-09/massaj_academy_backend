@@ -109,6 +109,7 @@ async function main() {
     // Retain revoked refresh tokens long enough for reuse detection, then expire them safely.
     await db.refreshSession.deleteMany({ where: { expiresAt: { lt: cutoff } } });
   } finally {
+    storage.onModuleDestroy();
     await db.$disconnect();
   }
 }

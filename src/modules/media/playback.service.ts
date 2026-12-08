@@ -12,6 +12,7 @@ import { Principal } from '../../common/decorators/auth';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { StorageService } from '../../infrastructure/storage/storage.service';
 import { accessibleLessonWhere } from '../permissions/permissions.service';
+import { isSessionActive } from '../../common/utils/session';
 
 interface PlaybackClaims {
   sub: string;
@@ -91,8 +92,7 @@ export class PlaybackService {
     if (
       !session ||
       session.userId !== claims.sub ||
-      session.revokedAt ||
-      session.expiresAt <= new Date() ||
+      !(await isSessionActive(this.db, session)) ||
       session.user.status !== 'ACTIVE' ||
       session.user.deletedAt
     )
@@ -140,9 +140,17 @@ export class PlaybackService {
     if (!(object.Body instanceof Readable)) throw new NotFoundException();
     return new StreamableFile(object.Body, { type: 'video/mp2t', length: object.ContentLength });
   }
-  async thumbnail(p: Principal, lessonId: string) {
+  async thumbnail(p: Principal, lessonId: string, preview = false) {
     const lesson = await this.db.lesson.findFirst({
-      where: { AND: [{ id: lessonId }, accessibleLessonWhere(p.user)] },
+      where:
+        preview && p.user.role === 'ADMIN'
+          ? {
+              id: lessonId,
+              deletedAt: null,
+              category: { deletedAt: null },
+              mediaAsset: { processingStatus: 'READY', cleanupAt: null },
+            }
+          : { AND: [{ id: lessonId }, accessibleLessonWhere(p.user)] },
       include: { mediaAsset: true },
     });
     if (!lesson?.mediaAsset.thumbnailKey) throw new NotFoundException();
@@ -150,11 +158,13 @@ export class PlaybackService {
     if (!(object.Body instanceof Readable)) throw new NotFoundException();
     return new StreamableFile(object.Body, { type: 'image/jpeg', length: object.ContentLength });
   }
-  async cover(p: Principal, categoryId: string) {
+  async cover(p: Principal, categoryId: string, preview = false) {
     const category = await this.db.category.findFirst({
       where: {
         id: categoryId,
-        lessons: { some: accessibleLessonWhere(p.user) },
+        ...(preview && p.user.role === 'ADMIN'
+          ? { deletedAt: null }
+          : { lessons: { some: accessibleLessonWhere(p.user) } }),
         coverAsset: { processingStatus: 'READY', cleanupAt: null },
       },
       include: { coverAsset: true },

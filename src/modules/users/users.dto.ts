@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
-import { IsEnum, IsString, Length, MaxLength, MinLength } from 'class-validator';
-import { UserStatus } from '../../generated/prisma/client';
+import { IsEnum, IsOptional, IsString, Length, MaxLength, MinLength } from 'class-validator';
+import { UserStatus, AccessMode } from '../../generated/prisma/client';
+import { PageQuery } from '../../common/http.dto';
 import { Transform } from 'class-transformer';
 
 export class CreateUserDto {
@@ -29,6 +30,10 @@ export class StatusDto {
   @ApiProperty({ enum: UserStatus }) @IsEnum(UserStatus) status!: UserStatus;
 }
 export class ResetPasswordDto extends PickType(CreateUserDto, ['password'] as const) {}
-export class UserQueryStatus {
-  @ApiPropertyOptional({ enum: UserStatus }) status?: UserStatus;
+export class UserQuery extends PageQuery {
+  @ApiPropertyOptional({ enum: UserStatus }) @IsOptional() @IsEnum(UserStatus) status?: UserStatus;
+  @ApiPropertyOptional({ enum: AccessMode })
+  @IsOptional()
+  @IsEnum(AccessMode)
+  accessMode?: AccessMode;
 }

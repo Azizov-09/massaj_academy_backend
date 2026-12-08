@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -18,9 +18,13 @@ import { Readable } from 'node:stream';
 import { ENV, Environment } from '../../config/env';
 
 @Injectable()
-export class StorageService {
+export class StorageService implements OnModuleDestroy {
   readonly client: S3Client;
   private readonly publicClient: S3Client;
+  onModuleDestroy() {
+    this.client.destroy();
+    this.publicClient.destroy();
+  }
   constructor(@Inject(ENV) private readonly env: Environment) {
     const options = {
       region: env.S3_REGION,

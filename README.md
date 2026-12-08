@@ -4,6 +4,8 @@ Private video education API built as a NestJS modular monolith with strict TypeS
 
 See the [verification report](docs/verification.md) for actual real infrastructure, authorization and video results and the remaining Docker/production acceptance limits.
 
+The V6 continuation is documented in [full-stack audit](docs/FULLSTACK_AUDIT.md), [final verification](docs/FINAL_VERIFICATION.md), [API coverage](docs/API_COVERAGE_MATRIX.md), [demo seed guide](docs/DEMO_SEED_GUIDE.md) and [production readiness](docs/PRODUCTION_READINESS.md). Start the local API/worker with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local.ps1`; then run `npm run seed:demo`. Demo credentials remain only in ignored `tmp/runtime/demo-credentials.json`. Cleanup is `npm run seed:demo:cleanup` and archives only registered demo entities.
+
 ## Requirements
 
 - Node.js 24 LTS and npm (exact dependencies are in `package-lock.json`).

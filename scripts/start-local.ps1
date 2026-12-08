@@ -23,7 +23,13 @@ function Assert-FreePort([int]$Port) {
 }
 function Start-Hidden([string]$Exe, [string[]]$Arguments, [string]$Name, [switch]$Wait) {
   $process = Start-Process -FilePath $Exe -ArgumentList $Arguments -WorkingDirectory $backendRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtimeRoot "$Name.stdout.log") -RedirectStandardError (Join-Path $runtimeRoot "$Name.stderr.log")
-  if ($Wait) { $process.WaitForExit() }
+  if ($Wait) {
+    # Cache the process handle before pg_ctl exits. -Wait also waits for its
+    # long-running postgres child; WaitForExit waits only for pg_ctl itself.
+    $processHandle = $process.Handle
+    $process.WaitForExit()
+    $process.Refresh()
+  }
   if ($Wait -and $process.ExitCode -ne 0) { throw "$Name failed; inspect its local runtime logs" }
   if (!$Wait) { $process.Id | Set-Content -LiteralPath (Join-Path $runtimeRoot "$Name.pid") }
 }

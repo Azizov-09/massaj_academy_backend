@@ -5,19 +5,19 @@ import { audit } from '../audit/audit.service';
 @Injectable()
 export class SettingsService {
   constructor(private readonly db: PrismaService) {}
-  get() {
-    return this.db.systemSettings.upsert({
-      where: { id: 'system' },
-      create: { id: 'system' },
-      update: {},
-    });
+  async get() {
+    await this.db.systemSettings.createMany({ data: [{ id: 'system' }], skipDuplicates: true });
+    return this.db.systemSettings.findUniqueOrThrow({ where: { id: 'system' } });
   }
   update(actorId: string, platformName: string) {
     return this.db.$transaction(async (tx) => {
-      const settings = await tx.systemSettings.upsert({
+      await tx.systemSettings.createMany({
+        data: [{ id: 'system', platformName }],
+        skipDuplicates: true,
+      });
+      const settings = await tx.systemSettings.update({
         where: { id: 'system' },
-        create: { id: 'system', platformName },
-        update: { platformName },
+        data: { platformName },
       });
       await audit(tx, actorId, 'SETTINGS_UPDATE', 'SystemSettings', 'system', { platformName });
       return settings;

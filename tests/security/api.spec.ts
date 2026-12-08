@@ -49,12 +49,68 @@ describe('Real API security regressions', () => {
       .send({ phone: h.user.phone, password: 'wrong' })
       .expect(401);
   });
+  test('changing a login phone revokes access and refresh sessions', async () => {
+    try {
+      await h.api
+        .patch(`/api/v1/admin/users/${h.user.id}`)
+        .auth(h.adminTokens.access, { type: 'bearer' })
+        .send({ phone: '+998931234568' })
+        .expect(200);
+      await h.api.get('/api/v1/auth/me').auth(h.userTokens.access, { type: 'bearer' }).expect(401);
+      await h.api
+        .post('/api/v1/auth/refresh')
+        .set('Origin', h.origin)
+        .set('Cookie', h.userTokens.cookies)
+        .set('X-CSRF-Token', h.userTokens.csrf)
+        .expect(401);
+    } finally {
+      await h.db.user.update({ where: { id: h.user.id }, data: { phone: h.user.phone } });
+    }
+  });
+  test('equivalent phone normalization preserves a valid session', async () => {
+    await h.api
+      .patch(`/api/v1/admin/users/${h.user.id}`)
+      .auth(h.adminTokens.access, { type: 'bearer' })
+      .send({ phone: '91 123 45 67' })
+      .expect(200);
+    await h.api.get('/api/v1/auth/me').auth(h.userTokens.access, { type: 'bearer' }).expect(200);
+  });
   test('normalized duplicate phone is rejected', async () => {
     await h.api
       .post('/api/v1/admin/users')
       .auth(h.adminTokens.access, { type: 'bearer' })
       .send({ firstName: 'A', lastName: 'B', phone: '91 123 45 67', password: h.password })
       .expect(409);
+  });
+  test('user filters include matches beyond the first 50 records and paginate the filtered count', async () => {
+    const ids = Array.from({ length: 53 }, () => randomUUID());
+    try {
+      await h.db.user.createMany({
+        data: ids.map((id, i) => ({
+          id,
+          firstName: 'AuditFilter',
+          lastName: 'Fixture',
+          phone: '+99894' + String(i).padStart(7, '0'),
+          passwordHash: h.user.passwordHash,
+          status: i >= 51 ? 'BLOCKED' : 'ACTIVE',
+          accessMode: i >= 51 ? 'ALL' : 'SELECTED',
+          createdAt: new Date(2000, 0, i + 1),
+        })),
+      });
+      const result = await h.api
+        .get('/api/v1/admin/users')
+        .query({ status: 'BLOCKED', accessMode: 'ALL', search: 'AuditFilter', limit: 1, page: 2 })
+        .auth(h.adminTokens.access, { type: 'bearer' })
+        .expect(200);
+      expect(result.body.meta).toEqual({ total: 2, limit: 1, page: 2 });
+      expect(result.body.data.map((u: { id: string }) => u.id)).toEqual([ids[51]]);
+      await h.api
+        .get('/api/v1/admin/users?status=ADMIN')
+        .auth(h.adminTokens.access, { type: 'bearer' })
+        .expect(400);
+    } finally {
+      await h.db.user.deleteMany({ where: { id: { in: ids } } });
+    }
   });
   test('blocked user cannot login or use old token', async () => {
     await h.api
@@ -195,6 +251,29 @@ describe('Real API security regressions', () => {
       .set('Cookie', old.cookies)
       .set('X-CSRF-Token', old.csrf)
       .expect(401);
+    await h.api
+      .get('/api/v1/auth/me')
+      .auth(fresh.body.data.accessToken as string, { type: 'bearer' })
+      .expect(401);
+  });
+  test('another tab can rotate without invalidating access, while logout revokes both tokens', async () => {
+    const old = h.userTokens;
+    const fresh = await h.api
+      .post('/api/v1/auth/refresh')
+      .set('Origin', h.origin)
+      .set('Cookie', old.cookies)
+      .set('X-CSRF-Token', old.csrf)
+      .expect(200);
+    await h.api.get('/api/v1/auth/me').auth(old.access, { type: 'bearer' }).expect(200);
+    const cookies: unknown = fresh.headers['set-cookie'];
+    if (!Array.isArray(cookies)) throw new Error('Refresh response did not set cookies');
+    await h.api
+      .post('/api/v1/auth/logout')
+      .set('Origin', h.origin)
+      .set('Cookie', cookies.map((cookie: string) => cookie.split(';')[0]!).join('; '))
+      .set('X-CSRF-Token', fresh.body.data.csrfToken as string)
+      .expect(200);
+    await h.api.get('/api/v1/auth/me').auth(old.access, { type: 'bearer' }).expect(401);
     await h.api
       .get('/api/v1/auth/me')
       .auth(fresh.body.data.accessToken as string, { type: 'bearer' })
