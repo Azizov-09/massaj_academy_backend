@@ -1,53 +1,85 @@
 import 'reflect-metadata';
-import { parseEnvironment } from '../src/config/env';
+import 'dotenv/config';
+import { AdminSeedEnvironment, parseAdminSeedEnvironment } from '../src/config/env';
 import { PrismaService } from '../src/infrastructure/database/prisma.service';
-import { normalizePhone } from '../src/common/utils/phone';
 import { hashPassword } from '../src/common/utils/security';
 import { audit } from '../src/modules/audit/audit.service';
 
+export interface SeedAdminResult {
+  status: 'created' | 'unchanged';
+  userId: string;
+}
+
+export async function seedAdmin(
+  db: PrismaService,
+  adminEnv: AdminSeedEnvironment,
+): Promise<SeedAdminResult> {
+  return db.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(7613302)::text AS locked`;
+
+      const byPhone = await tx.user.findUnique({ where: { phone: adminEnv.phone } });
+      if (byPhone) {
+        if (byPhone.role !== 'ADMIN') {
+          throw new Error('Refusing to convert an existing USER account into ADMIN');
+        }
+        if (byPhone.deletedAt) {
+          throw new Error('Target admin phone belongs to an archived account');
+        }
+        return { status: 'unchanged', userId: byPhone.id };
+      }
+
+      const existingAdmin = await tx.user.findFirst({
+        where: { role: 'ADMIN', deletedAt: null },
+        select: { id: true },
+      });
+      if (existingAdmin) {
+        throw new Error(
+          'An active ADMIN account already exists; refusing duplicate admin creation',
+        );
+      }
+
+      const passwordHash = await hashPassword(adminEnv.password);
+      const user = await tx.user.create({
+        data: {
+          phone: adminEnv.phone,
+          passwordHash,
+          firstName: adminEnv.firstName,
+          lastName: adminEnv.lastName,
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          accessMode: 'ALL',
+        },
+        select: { id: true },
+      });
+
+      await audit(tx, user.id, 'ADMIN_SEED', 'User', user.id);
+      return { status: 'created', userId: user.id };
+    },
+    { timeout: 15000 },
+  );
+}
+
 async function main() {
-  const env = parseEnvironment(process.env);
-  const { ADMIN_PHONE, ADMIN_PASSWORD, ADMIN_FIRST_NAME, ADMIN_LAST_NAME } = process.env;
-  if (
-    !ADMIN_PHONE ||
-    !ADMIN_PASSWORD ||
-    ADMIN_PASSWORD.length < 16 ||
-    ADMIN_PASSWORD.length > 128 ||
-    !ADMIN_FIRST_NAME ||
-    !ADMIN_LAST_NAME
-  )
-    throw new Error(
-      'Set ADMIN_PHONE, ADMIN_PASSWORD (16–128 chars), ADMIN_FIRST_NAME and ADMIN_LAST_NAME',
-    );
-  const db = new PrismaService(env);
+  const adminEnv = parseAdminSeedEnvironment(process.env);
+  const db = new PrismaService(adminEnv.env);
   try {
-    await db.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(7613302)::text AS locked`;
-        if (await tx.user.count({ where: { role: 'ADMIN' } }))
-          throw new Error('An admin already exists; bootstrap is single-use');
-        const user = await tx.user.create({
-          data: {
-            phone: normalizePhone(ADMIN_PHONE),
-            passwordHash: await hashPassword(ADMIN_PASSWORD),
-            firstName: ADMIN_FIRST_NAME,
-            lastName: ADMIN_LAST_NAME,
-            role: 'ADMIN',
-            accessMode: 'ALL',
-          },
-        });
-        await audit(tx, user.id, 'ADMIN_BOOTSTRAP', 'User', user.id);
-      },
-      { timeout: 15000 },
+    const result = await seedAdmin(db, adminEnv);
+    process.stdout.write(
+      result.status === 'created'
+        ? 'Admin created cleanly.\n'
+        : 'Admin already exists; idempotent check passed without resetting password.\n',
     );
-    process.stdout.write('Admin created. Remove bootstrap secrets from the environment.\n');
   } finally {
     await db.$disconnect();
   }
 }
-void main().catch(() => {
-  process.stderr.write(
-    'Bootstrap failed. Verify the required environment, database and absence of an existing admin.\n',
-  );
-  process.exit(1);
-});
+
+if (require.main === module) {
+  void main().catch((error: unknown) => {
+    const message =
+      error instanceof Error ? error.message : 'Admin seed failed; verify configuration and DB';
+    process.stderr.write(`Admin seed failed: ${message}\n`);
+    process.exit(1);
+  });
+}

@@ -69,7 +69,13 @@ export class UsersService {
     });
   }
   async status(actorId: string, id: string, status: UserStatus) {
-    return this.mutate(actorId, id, 'USER_STATUS', { status }, status !== 'ACTIVE');
+    return this.mutate(
+      actorId,
+      id,
+      'USER_STATUS',
+      { status, deletedAt: status === 'ARCHIVED' ? new Date() : null },
+      status !== 'ACTIVE',
+    );
   }
   async archive(actorId: string, id: string) {
     return this.mutate(

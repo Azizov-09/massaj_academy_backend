@@ -16,10 +16,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local.ps1
 
 Build with `npm run build` after source changes, before launching API/worker. The startup script detects recorded processes; it does not reload already running code. For a restart, inspect the PID files and process command lines before stopping only the matching Academy API/worker. Never stop the existing system services. Do not start native and Docker stacks on the same ports.
 
-The existing development admin phone is `+998901000001`. Its random password is only in ignored `tmp/runtime/admin-credentials.json`. `npm run admin:dev` is a development-only wrapper around the real bootstrap; it refuses to reset an existing credential file. It must never be used for production. For production use the environment-driven instructions in README.
+Development admin configuration (`ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`, `ADMIN_PHONE=+998901000001`, `ADMIN_PASSWORD`) is loaded from ignored `.env`. Run `npm run seed:admin` for idempotent seeding or `npm run admin:reset-password` to sync the password from `.env` and revoke active sessions.
 
 ```powershell
-node --env-file=.env dist/scripts/verify-runtime.js
+npm run verify:runtime
 npm run test:all
 ```
 

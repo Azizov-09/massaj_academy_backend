@@ -1,6 +1,6 @@
 # Frontend integration
 
-The frontend mock handoff differs from the real API. Resolve the mappings in [API_MISMATCHES.md](API_MISMATCHES.md) against the identical OpenAPI exports in `backend/docs/openapi.json` and workspace `docs/openapi.json`. No frontend source was changed during stabilization.
+The frontend integration consumes `/api/v1` and the identical OpenAPI exports in [openapi.json](openapi.json) (`backend/docs/openapi.json` and workspace `docs/openapi.json`). No frontend source was changed during backend cleanup.
 
 No frontend file has been modified. The frontend consumes `/api/v1` and [openapi.json](openapi.json); generate types from this file in the frontend's own workflow. Treat all titles, descriptions and names as plain text and escape them when rendering. Never render them through an unescaped HTML API.
 

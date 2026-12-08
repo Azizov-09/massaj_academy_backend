@@ -17,7 +17,7 @@ export const mediaSelect = {
   processingError: true,
   createdAt: true,
 } as const;
-export const lessonSelect = {
+const lessonSelect = {
   id: true,
   categoryId: true,
   title: true,

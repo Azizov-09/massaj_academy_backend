@@ -5,7 +5,7 @@ import { accessibleLessonWhere } from '../permissions/permissions.service';
 import { PageQuery, pageArgs, pageResult } from '../../common/http.dto';
 import { categorySelect } from '../categories/categories.service';
 
-export const learningLessonSelect = {
+const learningLessonSelect = {
   id: true,
   categoryId: true,
   title: true,

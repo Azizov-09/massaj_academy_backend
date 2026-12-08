@@ -2,9 +2,9 @@
 
 Private video education API built as a NestJS modular monolith with strict TypeScript, PostgreSQL/Prisma, Redis/BullMQ, private S3 storage and an isolated FFmpeg worker. Source and deployment configuration live in `backend/`; OpenAPI is also exported to `../docs/openapi.json` for handoff. The frontend and the existing CRM are independent.
 
-See the [verification report](docs/verification.md) for actual real infrastructure, authorization and video results and the remaining Docker/production acceptance limits.
+See the [verification report](docs/verification.md) for local infrastructure, authorization and video results.
 
-The V6 continuation is documented in [full-stack audit](docs/FULLSTACK_AUDIT.md), [final verification](docs/FINAL_VERIFICATION.md), [API coverage](docs/API_COVERAGE_MATRIX.md), [demo seed guide](docs/DEMO_SEED_GUIDE.md) and [production readiness](docs/PRODUCTION_READINESS.md). Start the local API/worker with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local.ps1`; then run `npm run seed:demo`. Demo credentials remain only in ignored `tmp/runtime/demo-credentials.json`. Cleanup is `npm run seed:demo:cleanup` and archives only registered demo entities.
+Start the local API/worker with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local.ps1`, then seed the initial administrator with `npm run seed:admin`.
 
 ## Requirements
 
@@ -50,22 +50,27 @@ npm run worker:dev
 
 For the existing Windows native installation, use the [native startup instructions](docs/local-windows.md). Docker is unavailable on the current machine; those instructions start dedicated Academy processes and retain development data.
 
-No default account or password is included. Set the following environment values through a secret manager or the current shell: `ADMIN_PHONE`, `ADMIN_PASSWORD` (16–128 characters), `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`. The bootstrap refuses to run if any ADMIN already exists. API user-management routes can only create and modify USER accounts.
+No default password is hardcoded in source. Configure `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`, `ADMIN_PHONE`, and `ADMIN_PASSWORD` (16–128 mixed-character strong password) in `.env` or a secret manager before running the seeder. The idempotent seeder skips without modifying an existing ADMIN account and refuses to promote any non-ADMIN user or duplicate admin. API user-management routes can only create and modify USER accounts.
 
 On the host, with `.env` configured and migrations applied:
 
 ```powershell
-npm run admin:bootstrap
-Remove-Item Env:ADMIN_PASSWORD
+npm run seed:admin
 ```
 
-For containers, pass existing shell environment values without embedding secrets in command arguments:
+To explicitly reset the configured administrator password from `.env` and revoke all active administrator sessions:
 
 ```powershell
-docker compose run --rm -e ADMIN_PHONE -e ADMIN_PASSWORD -e ADMIN_FIRST_NAME -e ADMIN_LAST_NAME migrate npm run admin:bootstrap
+npm run admin:reset-password
 ```
 
-Remove all bootstrap variables from the shell after use. Administrator password changes require the old password and revoke every existing session.
+For containers, pass existing environment values without embedding secrets in command arguments:
+
+```powershell
+docker compose run --rm -e ADMIN_PHONE -e ADMIN_PASSWORD -e ADMIN_FIRST_NAME -e ADMIN_LAST_NAME migrate npm run seed:admin
+```
+
+Remove temporary secret environment overrides from interactive shells after use. Administrator password changes revoke every existing refresh session.
 
 ## Checks
 
@@ -97,7 +102,7 @@ npm run openapi:export
 npm run media:cleanup
 ```
 
-OpenAPI export requires environment validation but no live infrastructure. Identical outputs: [docs/openapi.json](docs/openapi.json) and `../docs/openapi.json`. The frontend mock contract differences are documented in [API_MISMATCHES.md](docs/API_MISMATCHES.md). To use a test environment for export in PowerShell, set `$env:DOTENV_CONFIG_PATH='.env.test'` for the command, then remove that shell variable.
+OpenAPI export requires environment validation but no live infrastructure. Identical outputs: [docs/openapi.json](docs/openapi.json) and `../docs/openapi.json`. To use a test environment for export in PowerShell, set `$env:DOTENV_CONFIG_PATH='.env.test'` for the command, then remove that shell variable.
 
 The cleanup command deletes media with no category/current lesson/pending lesson references after seven days, removes stale unused processing outputs, marks each unreferenced record under a row lock and safely resumes failed object deletions. Archived content remains retained unless explicitly purged. To permanently purge lessons/categories archived at least 30 days ago, invoke `npm run media:cleanup -- --purge-archived`; this also removes their progress/access rows and frees their media for subsequent cleanup. Expired refresh records are retained beyond expiration for reuse detection, then removed.
 

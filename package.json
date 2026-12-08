@@ -22,15 +22,14 @@
     "test:all": "jest --runInBand",
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
+    "seed:admin": "node -r ts-node/register prisma/seed.ts",
     "admin:bootstrap": "node -r ts-node/register prisma/seed.ts",
+    "admin:reset-password": "node -r ts-node/register scripts/reset-admin-password.ts",
     "openapi:export": "node -r ts-node/register scripts/export-openapi.ts",
     "media:cleanup": "node -r ts-node/register scripts/cleanup-media.ts",
     "env:init": "node scripts/init-env.cjs",
     "local:provision": "node -r ts-node/register scripts/provision-local.ts",
-    "admin:dev": "node scripts/bootstrap-dev.cjs",
-    "verify:runtime": "node -r ts-node/register scripts/verify-runtime.ts",
-    "seed:demo": "node -r ts-node/register scripts/seed-demo.ts",
-    "seed:demo:cleanup": "node -r ts-node/register scripts/seed-demo.ts --cleanup"
+    "verify:runtime": "node -r ts-node/register scripts/verify-runtime.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1185.0",

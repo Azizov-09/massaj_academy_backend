@@ -18,7 +18,7 @@ import { audit } from '../audit/audit.service';
 import { MediaAsset } from '../../generated/prisma/client';
 import { UploadDto } from './media.dto';
 
-export const PART_BYTES = 16 * 1024 * 1024;
+const PART_BYTES = 16 * 1024 * 1024;
 @Injectable()
 export class MediaService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;

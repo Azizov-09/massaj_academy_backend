@@ -8,7 +8,7 @@ import { AuditService } from '../audit/audit.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { SettingsService } from './settings.service';
 
-export class SettingsDto {
+class SettingsDto {
   @ApiProperty()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()

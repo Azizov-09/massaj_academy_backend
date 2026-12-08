@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   HttpException,
   Inject,
@@ -162,6 +163,8 @@ export class AuthService implements OnModuleInit {
   async changePassword(principal: Principal, dto: ChangePasswordDto) {
     if (!(await verifyPassword(principal.user.passwordHash, dto.oldPassword)))
       throw new ForbiddenException('Old password is incorrect');
+    if (dto.oldPassword === dto.newPassword)
+      throw new BadRequestException('New password must differ from current password');
     const passwordHash = await hashPassword(dto.newPassword);
     await this.db.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${principal.user.id}::uuid FOR UPDATE`;

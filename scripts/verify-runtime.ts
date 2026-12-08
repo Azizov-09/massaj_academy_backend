@@ -1,8 +1,9 @@
 import 'dotenv/config';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { parseAdminSeedEnvironment } from '../src/config/env';
 import { runProcess } from '../src/workers/video-processing/process';
 
 async function main() {
@@ -11,9 +12,10 @@ async function main() {
     throw new Error('Live smoke is restricted to the dedicated localhost:3000 Academy API');
   const origin = process.env.CORS_ORIGINS?.split(',')[0];
   if (!origin) throw new Error('Set the local allowed Origin');
-  const credentials = JSON.parse(await readFile('tmp/runtime/admin-credentials.json', 'utf8')) as {
-    phone: string;
-    password: string;
+  const adminEnv = parseAdminSeedEnvironment(process.env);
+  const credentials = {
+    phone: adminEnv.phone,
+    password: adminEnv.password,
   };
   const results: { check: string; status: 'PASS'; httpStatus?: number }[] = [];
   const pass = (check: string, httpStatus?: number) => {
@@ -122,7 +124,12 @@ async function main() {
       await call(
         '/admin/media/uploads',
         'POST',
-        { fileName: 'verification.mp4', mimeType: 'video/mp4', sizeBytes: video.length },
+        {
+          fileName: 'verification.mp4',
+          mimeType: 'video/mp4',
+          sizeBytes: video.length,
+          kind: 'VIDEO',
+        },
         admin.accessToken,
         201,
       ),

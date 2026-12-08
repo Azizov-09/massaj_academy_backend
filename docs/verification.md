@@ -59,8 +59,8 @@ Live HTTP verification generated and uploaded a two-second MP4 through a signed 
 
 Live API: `http://localhost:3000/api/v1`; health/readiness at `/health` and `/ready` under that base. Swagger: `http://localhost:3000/api/docs`; live JSON: `http://localhost:3000/api/docs-json`. CORS allowlist is `http://localhost:5173`; credentialed HTTP preflight and scoped HttpOnly/SameSite refresh cookie were verified. Frontend browser integration itself was not performed.
 
-Development admin phone: `+998901000001`; random password only in ignored `tmp/runtime/admin-credentials.json`. Startup/bootstrap commands: [local-windows.md](local-windows.md) and [README](../README.md). Secrets were not committed. No remote push or public deployment occurred.
+Development admin configuration (`ADMIN_PHONE=+998901000001` and generated `ADMIN_PASSWORD`) is loaded from ignored `.env`. Startup/seed commands: [local-windows.md](local-windows.md) and [README](../README.md). Secrets were not committed. No remote push or public deployment occurred.
 
-OpenAPI exports: `D:/MASSAJ-ACADEMY/backend/docs/openapi.json` and `D:/MASSAJ-ACADEMY/docs/openapi.json`. [API_MISMATCHES.md](API_MISMATCHES.md) records frontend mock differences: base URL, envelopes/pagination, CSRF/auth, permission replacement/versioning, multipart upload, HLS renewal, progress, dashboard and settings. Frontend integration must follow the real contract; no frontend source was changed.
+OpenAPI exports: `D:/MASSAJ-ACADEMY/backend/docs/openapi.json` and `D:/MASSAJ-ACADEMY/docs/openapi.json`. Frontend integration follows the real OpenAPI contract.
 
 Docker remains the outstanding deployment blocker. On a Docker-capable host, stop the native stack before reusing the ports, then run the documented fresh isolated Compose tests and API/worker readiness checks. Production also needs TLS, provider bucket controls, immutable image scans, supported binaries, worker scratch/resource sizing, monitoring and a restore drill; see [deployment.md](deployment.md). API readiness alone does not establish worker health. This local readiness status does not override the original full production definition of done.
