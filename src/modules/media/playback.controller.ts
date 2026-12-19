@@ -33,6 +33,7 @@ export class PlaybackController {
   @Get('playback/:id/:file')
   @Header('Cache-Control', 'private, no-store')
   @Header('Referrer-Policy', 'no-referrer')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
   @ApiQuery({ name: 'token', required: true })
   file(
     @Param('id', ParseUUIDPipe) id: string,
