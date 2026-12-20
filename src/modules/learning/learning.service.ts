@@ -19,7 +19,6 @@ export class LearningService {
   async categories(user: User, q: PageQuery) {
     const where: Prisma.CategoryWhereInput = {
       deletedAt: null,
-      status: 'PUBLISHED',
       lessons: { some: accessibleLessonWhere(user) },
       ...(q.search ? { title: { contains: q.search, mode: 'insensitive' } } : {}),
     };

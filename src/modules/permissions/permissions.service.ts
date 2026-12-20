@@ -14,19 +14,26 @@ export function accessibleLessonWhere(
   user: Pick<User, 'id' | 'status' | 'deletedAt' | 'accessMode'>,
 ): Prisma.LessonWhereInput {
   if (user.status !== 'ACTIVE' || user.deletedAt) return { id: { in: [] } };
-  return {
+  const availableLesson: Prisma.LessonWhereInput = {
     deletedAt: null,
     status: 'PUBLISHED',
-    category: { deletedAt: null, status: 'PUBLISHED' },
     mediaAsset: { processingStatus: 'READY', cleanupAt: null },
-    ...(user.accessMode === 'ALL'
-      ? {}
-      : {
-          OR: [
-            { category: { access: { some: { userId: user.id } } } },
-            { access: { some: { userId: user.id } } },
-          ],
-        }),
+  };
+
+  if (user.accessMode === 'ALL') {
+    return {
+      ...availableLesson,
+      category: { deletedAt: null, status: 'PUBLISHED' },
+    };
+  }
+
+  return {
+    ...availableLesson,
+    category: { deletedAt: null },
+    OR: [
+      { category: { access: { some: { userId: user.id } } } },
+      { access: { some: { userId: user.id } } },
+    ],
   };
 }
 
